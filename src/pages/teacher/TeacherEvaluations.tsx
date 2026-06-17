@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Plus, Search, X, AlertCircle } from 'lucide-react';
 import { useAuthStore } from '../../store/useAuthStore';
+import { useLiveDataStore } from '../../store/useLiveDataStore';
 import { studentsApi, evaluationsApi } from '../../services/api';
 import { DIMENSIONS, type Student, type Evaluation, type EvaluationDimension } from '../../../shared/types';
 
@@ -10,6 +11,7 @@ interface StudentWithEvalCounts extends Student {
 
 export function TeacherEvaluations() {
   const { user } = useAuthStore();
+  const { addEvaluation } = useLiveDataStore();
   const [students, setStudents] = useState<StudentWithEvalCounts[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -93,7 +95,7 @@ export function TeacherEvaluations() {
     setSubmitting(true);
     setSubmitError(null);
     try {
-      await evaluationsApi.createEvaluation({
+      const newEval = await evaluationsApi.createEvaluation({
         studentId: selectedStudent.id,
         teacherId: user.id,
         teacherName: user.name,
@@ -103,6 +105,7 @@ export function TeacherEvaluations() {
         score: formData.score,
         maxScore: formData.maxScore,
       });
+      addEvaluation(selectedStudent.id, newEval);
       setSuccessMsg('评价提交成功！已同步到学生报告');
       setTimeout(() => {
         closeModal();

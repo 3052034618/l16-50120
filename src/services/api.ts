@@ -185,4 +185,22 @@ export const adminApi = {
   getTeachers: (): Promise<Teacher[]> => request('/admin/teachers'),
 
   getParents: (): Promise<Parent[]> => request('/admin/parents'),
+
+  getClassDetail: (classId: string): Promise<{
+    classInfo: ClassInfo;
+    students: Student[];
+    studentStats: Array<{
+      id: string;
+      name: string;
+      studentNo: string;
+      evaluationCount: number;
+      avgScores: Record<string, number>;
+    }>;
+    totalEvaluations: number;
+    totalApprovedAchievements: number;
+    evaluations: Evaluation[];
+    achievements: Achievement[];
+    evaluationsByDimension: Record<string, Evaluation[]>;
+    achievementsByDimension: Record<string, Achievement[]>;
+  }> => request(`/admin/class-detail/${classId}`),
 };
