@@ -18,6 +18,11 @@ export interface User {
   username: string;
   email?: string;
   phone?: string;
+  classId?: string;
+  classIds?: string[];
+  studentIds?: string[];
+  isHeadTeacher?: boolean;
+  title?: string;
 }
 
 export interface Student extends User {
@@ -102,6 +107,9 @@ export interface Conversation {
   lastMessage?: Message;
   unreadCount: number;
   updatedAt: string;
+  otherUserId?: string;
+  otherUserName?: string;
+  otherUserAvatar?: string;
 }
 
 export interface ComprehensiveReport {
@@ -130,6 +138,7 @@ export interface ClassStats {
   studentCount: number;
   averageScores: Record<EvaluationDimension, number>;
   overallAverage: number;
+  totalEvaluations?: number;
   distribution: {
     excellent: number;
     good: number;

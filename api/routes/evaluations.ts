@@ -1,15 +1,15 @@
 import { Router } from 'express';
 import { db } from '../services/DatabaseService';
-import type { ApiResponse, Evaluation, DIMENSIONS as DimsType } from '../../shared/types';
+import type { ApiResponse, Evaluation } from '../../shared/types';
 import { DIMENSIONS } from '../../shared/types';
 
 const router = Router();
 
 router.get('/dimensions', (_req, res) => {
   try {
-    const response: ApiResponse<typeof DIMS> = {
+    const response: ApiResponse<typeof DIMENSIONS> = {
       success: true,
-      data: DIMENSIONS as unknown as typeof DimsType,
+      data: DIMENSIONS,
     };
     res.json(response);
   } catch (error) {

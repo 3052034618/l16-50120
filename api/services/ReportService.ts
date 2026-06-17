@@ -279,6 +279,13 @@ class ReportService {
     };
 
     let validReports = 0;
+    const studentReports: Array<{
+      studentId: string;
+      studentName: string;
+      className: string;
+      totalScore: number;
+      dimensions: { dimension: EvaluationDimension; score: number }[];
+    }> = [];
 
     allStudents.forEach(student => {
       const report = this.generateStudentReport(student.id);
@@ -293,6 +300,16 @@ class ReportService {
             dimensionStats[d.dimension].min = d.score;
           }
         });
+        studentReports.push({
+          studentId: report.studentId,
+          studentName: report.studentName,
+          className: report.className,
+          totalScore: report.totalScore,
+          dimensions: report.dimensions.map(d => ({
+            dimension: d.dimension,
+            score: d.score,
+          })),
+        });
       }
     });
 
@@ -303,6 +320,54 @@ class ReportService {
     }
 
     const talents = this.getTalentStudents();
+
+    const talentsByDimension: Record<EvaluationDimension, number> = {
+      moral: 0,
+      intellectual: 0,
+      physical: 0,
+      aesthetic: 0,
+      labor: 0,
+      innovation: 0,
+    };
+    talents.forEach(t => {
+      t.talentDimensions.forEach(dim => {
+        talentsByDimension[dim] = (talentsByDimension[dim] || 0) + 1;
+      });
+    });
+
+    const topStudents = studentReports
+      .sort((a, b) => b.totalScore - a.totalScore)
+      .slice(0, 10)
+      .map(s => ({
+        studentId: s.studentId,
+        name: s.studentName,
+        className: s.className,
+        score: s.totalScore,
+      }));
+
+    const classStatsList = allClasses.map(cls => {
+      const stats = this.getClassStats(cls.id);
+      return {
+        classId: cls.id,
+        className: cls.name,
+        studentCount: stats?.studentCount || 0,
+        overallAverage: stats?.overallAverage || 0,
+        averageScores: stats?.averageScores || {
+          moral: 0,
+          intellectual: 0,
+          physical: 0,
+          aesthetic: 0,
+          labor: 0,
+          innovation: 0,
+        },
+        distribution: stats?.distribution || {
+          excellent: 0,
+          good: 0,
+          average: 0,
+          needsImprovement: 0,
+        },
+      };
+    });
 
     const gradeDistribution: { grade: string; gradeId: string; count: number; avgScore: number }[] = [];
     const gradeMap = new Map<string, { total: number; count: number }>();
@@ -339,7 +404,10 @@ class ReportService {
       pendingAchievements: db.getAchievements().filter(a => a.status === 'pending').length,
       dimensionStats,
       talentCount: talents.length,
+      talentsByDimension,
       gradeDistribution,
+      topStudents,
+      classStats: classStatsList,
     };
   }
 }
