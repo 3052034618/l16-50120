@@ -139,6 +139,8 @@ export interface ClassStats {
   averageScores: Record<EvaluationDimension, number>;
   overallAverage: number;
   totalEvaluations?: number;
+  gradeId?: string;
+  gradeName?: string;
   distribution: {
     excellent: number;
     good: number;
@@ -191,6 +193,40 @@ export interface LoginRequest {
 export interface LoginResponse {
   token: string;
   user: User;
+}
+
+export type ReviewStatus = 'unchecked' | 'checked' | 'question';
+
+export interface ReviewFeedback {
+  id: string;
+  targetType: 'evaluation' | 'achievement';
+  targetId: string;
+  studentId: string;
+  parentId: string;
+  parentName: string;
+  status: ReviewStatus;
+  comment: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type TrendGranularity = 'month' | 'semester';
+
+export interface TrendPoint {
+  period: string;
+  periodLabel: string;
+  dimensionAverages: Record<EvaluationDimension, number>;
+  overallAverage: number;
+  evaluationCount: number;
+  achievementCount: number;
+}
+
+export interface TrendData {
+  granularity: TrendGranularity;
+  scope: 'school' | 'grade' | 'class';
+  scopeId: string;
+  scopeName: string;
+  points: TrendPoint[];
 }
 
 export const DIMENSIONS: DimensionInfo[] = [

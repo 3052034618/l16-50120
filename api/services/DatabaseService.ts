@@ -18,6 +18,7 @@ import type {
   Message,
   ClassInfo,
   UserRole,
+  ReviewFeedback,
 } from '../../shared/types';
 
 class DatabaseService {
@@ -29,6 +30,7 @@ class DatabaseService {
   private evaluations: Evaluation[] = [...evaluations];
   private achievements: Achievement[] = [...achievements];
   private messages: Message[] = [...messages];
+  private reviewFeedbacks: ReviewFeedback[] = [];
 
   getStudents(): Student[] {
     return this.students;
@@ -247,6 +249,41 @@ class DatabaseService {
       default:
         return null;
     }
+  }
+
+  addReviewFeedback(data: Omit<ReviewFeedback, 'id' | 'createdAt' | 'updatedAt'>): ReviewFeedback {
+    const existing = this.reviewFeedbacks.find(
+      f => f.targetType === data.targetType && f.targetId === data.targetId && f.parentId === data.parentId
+    );
+    const now = new Date().toISOString();
+    if (existing) {
+      existing.status = data.status;
+      existing.comment = data.comment;
+      existing.updatedAt = now;
+      return existing;
+    }
+    const fb: ReviewFeedback = {
+      id: 'rf' + Date.now(),
+      ...data,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.reviewFeedbacks.push(fb);
+    return fb;
+  }
+
+  getReviewFeedbacksByStudent(studentId: string): ReviewFeedback[] {
+    return this.reviewFeedbacks.filter(f => f.studentId === studentId);
+  }
+
+  getReviewFeedbacksByClass(classId: string): ReviewFeedback[] {
+    const studentIdsInClass = new Set(this.getStudentsByClass(classId).map(s => s.id));
+    return this.reviewFeedbacks.filter(f => studentIdsInClass.has(f.studentId));
+  }
+
+  getReviewFeedbacksByTargets(targets: { type: 'evaluation' | 'achievement'; id: string }[]): ReviewFeedback[] {
+    const keySet = new Set(targets.map(t => `${t.type}:${t.id}`));
+    return this.reviewFeedbacks.filter(f => keySet.has(`${f.targetType}:${f.targetId}`));
   }
 }
 

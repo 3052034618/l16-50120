@@ -350,6 +350,8 @@ class ReportService {
       return {
         classId: cls.id,
         className: cls.name,
+        gradeId: cls.gradeId,
+        gradeName: cls.gradeName,
         studentCount: stats?.studentCount || 0,
         overallAverage: stats?.overallAverage || 0,
         averageScores: stats?.averageScores || {

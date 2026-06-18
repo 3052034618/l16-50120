@@ -1,10 +1,10 @@
 import { useState, useEffect, useMemo } from 'react';
-import { Download, Calendar, User, Clock, FileText, Award, List, BarChart as TimelineBar, ChevronRight } from 'lucide-react';
+import { Download, Calendar, User, Clock, FileText, Award, List, BarChart as TimelineBar, ChevronRight, MessageCircle, CheckCircle, HelpCircle, Send } from 'lucide-react';
 import { RadarChart } from '../../components/charts/RadarChart';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useLiveDataStore, mergeEvaluations, mergeAchievements } from '../../store/useLiveDataStore';
-import { reportsApi } from '../../services/api';
-import { DIMENSIONS, type ComprehensiveReport, type Evaluation, type Achievement, type EvaluationDimension } from '../../../shared/types';
+import { reportsApi, reviewFeedbackApi } from '../../services/api';
+import { DIMENSIONS, type ComprehensiveReport, type Evaluation, type Achievement, type EvaluationDimension, type ReviewFeedback } from '../../../shared/types';
 
 type ViewMode = 'summary' | 'timeline';
 
@@ -31,6 +31,31 @@ export function StudentReport() {
   const [report, setReport] = useState<ComprehensiveReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState<ViewMode>('summary');
+  const [feedbMap, setFeedbMap] = useState<Map<string, ReviewFeedback>>(new Map());
+  const [activeFeedback, setActiveFeedback] = useState<string | null>(null);
+  const [commentText, setCommentText] = useState('');
+
+  const loadFeedback = async (evals: Evaluation[], achs: Achievement[]) => {
+    if (!user) return;
+    try {
+      const targets: { type: 'evaluation' | 'achievement'; id: string }[] = [
+        ...evals.map(e => ({ type: 'evaluation' as const, id: e.id })),
+        ...achs.map(a => ({ type: 'achievement' as const, id: a.id })),
+      ];
+      if (targets.length === 0) {
+        setFeedbMap(new Map());
+        return;
+      }
+      const list = await reviewFeedbackApi.getBulk(targets);
+      const map = new Map<string, ReviewFeedback>();
+      list.forEach(f => {
+        map.set(`${f.targetType}:${f.targetId}`, f);
+      });
+      setFeedbMap(map);
+    } catch (err) {
+      console.error('加载反馈数据失败', err);
+    }
+  };
 
   const loadReport = async () => {
     if (!user) return;
@@ -41,6 +66,35 @@ export function StudentReport() {
       console.error('加载报告失败', err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleSubmitFeedback = async (
+    targetType: 'evaluation' | 'achievement',
+    targetId: string,
+    status: 'unchecked' | 'checked' | 'question',
+    comment?: string
+  ) => {
+    if (!user) return;
+    try {
+      const fb = await reviewFeedbackApi.submit({
+        targetType,
+        targetId,
+        studentId: user.id,
+        parentId: user.id,
+        parentName: user.name,
+        status,
+        comment,
+      });
+      setFeedbMap(prev => {
+        const next = new Map(prev);
+        next.set(`${fb.targetType}:${fb.targetId}`, fb);
+        return next;
+      });
+      setActiveFeedback(null);
+      setCommentText('');
+    } catch (err) {
+      console.error('提交反馈失败', err);
     }
   };
 
@@ -67,6 +121,10 @@ export function StudentReport() {
     if (!report) return liveAch.filter(a => a.status === 'approved');
     return mergeAchievements(report.achievements, liveAch);
   }, [report, liveAch]);
+
+  useEffect(() => {
+    loadFeedback(mergedEvaluations, mergedAchievements);
+  }, [mergedEvaluations.length, mergedAchievements.length]);
 
   const hasNewData = liveEvals.length > 0 || liveAch.length > 0;
 
@@ -545,6 +603,130 @@ export function StudentReport() {
                             {item.description}
                           </p>
                         )}
+                        {(() => {
+                          const realTargetId = item.id.startsWith('eval-')
+                            ? item.id.replace('eval-', '')
+                            : item.id.replace('ach-', '');
+                          const targetType = item.type;
+                          const key = `${targetType}:${realTargetId}`;
+                          const fb = feedbMap.get(key);
+                          const isActive = activeFeedback === key;
+                          const statusBadge = (() => {
+                            if (!fb || fb.status === 'unchecked') {
+                              return (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-gray-100 text-gray-500 rounded-full text-xs font-medium">
+                                  <MessageCircle size={10} />
+                                  未核对
+                                </span>
+                              );
+                            }
+                            if (fb.status === 'checked') {
+                              return (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-green-100 text-green-600 rounded-full text-xs font-medium">
+                                  <CheckCircle size={10} />
+                                  已核对
+                                </span>
+                              );
+                            }
+                            return (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-orange-100 text-orange-600 rounded-full text-xs font-medium">
+                                <HelpCircle size={10} />
+                                有疑问
+                              </span>
+                            );
+                          })();
+                          return (
+                            <div className="mt-3 pt-3 border-t border-gray-200/50">
+                              <div className="flex items-center justify-between flex-wrap gap-2">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  {statusBadge}
+                                  {fb?.comment && (
+                                    <span className="text-xs text-gray-500 max-w-[240px] truncate">
+                                      留言：{fb.comment}
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="flex items-center gap-1.5">
+                                  <button
+                                    onClick={() =>
+                                      handleSubmitFeedback(targetType, realTargetId, 'unchecked')
+                                    }
+                                    className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors flex items-center gap-1 ${
+                                      fb?.status === 'unchecked'
+                                        ? 'bg-gray-200 text-gray-700'
+                                        : 'bg-gray-50 text-gray-500 hover:bg-gray-100'
+                                    }`}
+                                  >
+                                    <MessageCircle size={12} />
+                                    未核对
+                                  </button>
+                                  <button
+                                    onClick={() =>
+                                      handleSubmitFeedback(targetType, realTargetId, 'checked')
+                                    }
+                                    className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors flex items-center gap-1 ${
+                                      fb?.status === 'checked'
+                                        ? 'bg-green-500 text-white'
+                                        : 'bg-green-50 text-green-600 hover:bg-green-100'
+                                    }`}
+                                  >
+                                    <CheckCircle size={12} />
+                                    已核对
+                                  </button>
+                                  <button
+                                    onClick={() => {
+                                      if (fb?.status !== 'question') {
+                                        setActiveFeedback(key);
+                                        setCommentText(fb?.comment || '');
+                                      } else {
+                                        handleSubmitFeedback(targetType, realTargetId, 'question', fb.comment);
+                                      }
+                                    }}
+                                    className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors flex items-center gap-1 ${
+                                      fb?.status === 'question'
+                                        ? 'bg-orange-500 text-white'
+                                        : 'bg-orange-50 text-orange-600 hover:bg-orange-100'
+                                    }`}
+                                  >
+                                    <HelpCircle size={12} />
+                                    有疑问
+                                  </button>
+                                </div>
+                              </div>
+                              {isActive && (
+                                <div className="mt-3 space-y-2">
+                                  <textarea
+                                    value={commentText}
+                                    onChange={(e) => setCommentText(e.target.value)}
+                                    placeholder="请输入您的疑问或留言..."
+                                    className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm resize-none focus:outline-none focus:ring-2 focus:ring-primary-300"
+                                    rows={3}
+                                  />
+                                  <div className="flex items-center justify-end gap-2">
+                                    <button
+                                      onClick={() => {
+                                        setActiveFeedback(null);
+                                        setCommentText('');
+                                      }}
+                                      className="px-3 py-1.5 text-xs text-gray-500 hover:text-gray-700 rounded-lg transition-colors"
+                                    >
+                                      取消
+                                    </button>
+                                    <button
+                                      onClick={() =>
+                                        handleSubmitFeedback(targetType, realTargetId, 'question', commentText)
+                                      }
+                                      className="px-4 py-1.5 bg-primary-600 text-white rounded-lg text-xs font-medium hover:bg-primary-700 transition-colors flex items-center gap-1"
+                                    >
+                                      <Send size={12} />
+                                      提交留言
+                                    </button>
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </div>
                     </div>
                   </div>

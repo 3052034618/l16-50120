@@ -42,10 +42,17 @@ router.post('/', (req, res) => {
   try {
     const { studentId, teacherId, teacherName, dimension, score, maxScore, title, description, evidence } = req.body;
 
-    if (!studentId || !teacherId || !dimension || !score || !title || !description) {
+    if (!studentId || !teacherId || !dimension || score === undefined || score === null || !title || !description) {
       return res.status(400).json({
         success: false,
         error: '缺少必要参数',
+      } as ApiResponse<null>);
+    }
+
+    if (typeof score !== 'number' || score < 0 || score > 100) {
+      return res.status(400).json({
+        success: false,
+        error: '评分必须在 0-100 之间',
       } as ApiResponse<null>);
     }
 

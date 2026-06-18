@@ -15,6 +15,9 @@ import type {
   ApiResponse,
   LoginRequest,
   LoginResponse,
+  ReviewFeedback,
+  TrendData,
+  TrendGranularity,
 } from '../../shared/types';
 
 const BASE_URL = '/api';
@@ -203,4 +206,46 @@ export const adminApi = {
     evaluationsByDimension: Record<string, Evaluation[]>;
     achievementsByDimension: Record<string, Achievement[]>;
   }> => request(`/admin/class-detail/${classId}`),
+};
+
+export const reviewFeedbackApi = {
+  submit: (data: {
+    targetType: 'evaluation' | 'achievement';
+    targetId: string;
+    studentId: string;
+    parentId: string;
+    parentName: string;
+    status: 'unchecked' | 'checked' | 'question';
+    comment?: string;
+  }): Promise<ReviewFeedback> =>
+    request('/review-feedback', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  getByStudent: (studentId: string): Promise<ReviewFeedback[]> =>
+    request(`/review-feedback/student/${studentId}`),
+
+  getByClass: (classId: string): Promise<ReviewFeedback[]> =>
+    request(`/review-feedback/class/${classId}`),
+
+  getBulk: (targets: { type: 'evaluation' | 'achievement'; id: string }[]): Promise<ReviewFeedback[]> =>
+    request('/review-feedback/bulk', {
+      method: 'POST',
+      body: JSON.stringify({ targets }),
+    }),
+};
+
+export const trendsApi = {
+  getTrend: (params: {
+    granularity: TrendGranularity;
+    scope: 'school' | 'grade' | 'class';
+    scopeId?: string;
+  }): Promise<TrendData> => {
+    const qs = new URLSearchParams();
+    qs.set('granularity', params.granularity);
+    qs.set('scope', params.scope);
+    if (params.scopeId) qs.set('scopeId', params.scopeId);
+    return request(`/trends?${qs.toString()}`);
+  },
 };

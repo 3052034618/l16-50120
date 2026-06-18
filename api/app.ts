@@ -18,6 +18,8 @@ import achievementsRoutes from './routes/achievements.js'
 import reportsRoutes from './routes/reports.js'
 import messagesRoutes from './routes/messages.js'
 import adminRoutes from './routes/admin.js'
+import reviewFeedbackRoutes from './routes/review-feedback.js'
+import trendsRoutes from './routes/trends.js'
 
 // for esm mode
 const __filename = fileURLToPath(import.meta.url)
@@ -42,6 +44,8 @@ app.use('/api/achievements', achievementsRoutes)
 app.use('/api/reports', reportsRoutes)
 app.use('/api/messages', messagesRoutes)
 app.use('/api/admin', adminRoutes)
+app.use('/api/review-feedback', reviewFeedbackRoutes)
+app.use('/api/trends', trendsRoutes)
 
 /**
  * health
